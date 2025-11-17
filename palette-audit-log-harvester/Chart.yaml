@@ -1,0 +1,14 @@
+apiVersion: v2
+name: palette-audit-harvester
+description: Harvests audit logs from SpectroCloud Palette and outputs to stdout for collection by OpenTelemetry
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - palette
+  - spectrocloud
+  - audit
+  - logging
+maintainers:
+  - name: Palette Audit Harvester
+

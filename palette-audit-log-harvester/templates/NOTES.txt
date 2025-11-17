@@ -1,0 +1,21 @@
+Thank you for installing {{ .Chart.Name }}!
+
+Your Palette audit log harvester has been deployed.
+
+To check the status of the deployment:
+
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "palette-audit-harvester.name" . }}
+
+To view the audit logs:
+
+  kubectl logs -n {{ .Release.Namespace }} -f deployment/{{ include "palette-audit-harvester.fullname" . }}
+
+Configuration:
+  - API Host: {{ .Values.palette.apiHost }}
+  - Poll Interval: {{ .Values.harvester.pollIntervalSeconds }} seconds
+  - Lookback Window: {{ .Values.harvester.lookbackMinutes }} minutes
+  - Namespace: {{ .Release.Namespace }}
+
+The harvester will poll the Palette API every {{ .Values.harvester.pollIntervalSeconds }} seconds and output
+audit logs to stdout in JSON format, where they can be collected by your OpenTelemetry collector.
+

@@ -1,0 +1,92 @@
+# Default values for palette-audit-harvester
+
+# Palette API configuration
+palette:
+  # Palette API host (change for self-hosted Palette)
+  apiHost: "api.spectrocloud.com"
+  
+  # API key for authentication
+  # Set this via --set palette.apiKey=YOUR_KEY or create secret manually
+  apiKey: ""
+  
+  # If you have an existing secret with the API key, specify it here
+  # The secret should have a key named "api-key"
+  existingSecret: ""
+
+# Harvester configuration
+harvester:
+  # How often to poll for new audit logs (in seconds)
+  pollIntervalSeconds: 300  # 5 minutes
+  
+  # Time window to look back when resuming from checkpoint
+  # Used as safety margin: checkpoint_timestamp - lookbackMinutes
+  # Also used as lookback window when no checkpoint exists (stateless mode)
+  # Recommended: 2-3x pollIntervalSeconds for clock drift protection
+  lookbackMinutes: 10
+  
+  # In-memory deduplication (optional with checkpointing)
+  # When persistence.enabled=true, dedup provides extra safety for the lookback overlap
+  # When persistence.enabled=false, dedup prevents duplicates in stateless mode
+  # Set to false if using downstream deduplication (e.g., Splunk)
+  enableDedup: false
+  
+  # Maximum number of log IDs to track for deduplication
+  # Only used if enableDedup is true
+  # With 10-min lookback, 2000 is sufficient for ~6-7x safety margin
+  dedupCacheSize: 2000
+
+# Backfill configuration
+# Backfill runs ONCE on first pod startup (when no checkpoint exists)
+backfill:
+  # Enable backfill for initial historical data import
+  # Only runs if no checkpoint file exists (first-time setup)
+  enabled: true
+  
+  # Number of days of historical logs to retrieve
+  # Set to 0 to disable backfill even if enabled is true
+  # Set to -1 to retrieve ALL logs from the beginning of time (default)
+  # Note: -1 can take 30+ minutes on first startup depending on log volume
+  days: -1
+
+# Persistent storage for checkpoint state
+# Enables stateful operation - tracks last processed timestamp
+persistence:
+  # Enable persistent volume for checkpoint storage
+  # When enabled: Fast restarts, no duplicate fetching, exact tracking
+  # When disabled: Stateless mode with overlapping lookback windows
+  enabled: true
+  
+  # Size of persistent volume (checkpoint file is <1KB, but minimum is usually 1Gi)
+  size: 1Gi
+  
+  # Storage class for PVC (leave empty for cluster default)
+  # Set to "-" to disable dynamic provisioning
+  storageClass: ""
+
+# Container image configuration
+image:
+  repository: python
+  tag: "3.13.9-slim"
+  pullPolicy: IfNotPresent
+
+# Resource limits and requests
+resources:
+  requests:
+    memory: "64Mi"
+    cpu: "100m"
+  limits:
+    memory: "128Mi"
+    cpu: "200m"
+
+# Pod annotations (useful for configuring log collection)
+podAnnotations: {}
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity: {}
+

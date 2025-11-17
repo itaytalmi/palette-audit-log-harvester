@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "palette-audit-harvester.fullname" . }}
+  labels:
+    {{- include "palette-audit-harvester.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "palette-audit-harvester.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "palette-audit-harvester.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: harvester
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["python3", "/app/harvest-audit-logs.py"]
+        env:
+        - name: PALETTE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "palette-audit-harvester.secretName" . }}
+              key: api-key
+        - name: PALETTE_API_HOST
+          value: {{ .Values.palette.apiHost | quote }}
+        - name: POLL_INTERVAL_SECONDS
+          value: {{ .Values.harvester.pollIntervalSeconds | quote }}
+        - name: LOOKBACK_MINUTES
+          value: {{ .Values.harvester.lookbackMinutes | quote }}
+        - name: ENABLE_DEDUP
+          value: {{ .Values.harvester.enableDedup | quote }}
+        - name: DEDUP_CACHE_SIZE
+          value: {{ .Values.harvester.dedupCacheSize | quote }}
+        - name: ENABLE_BACKFILL
+          value: {{ .Values.backfill.enabled | quote }}
+        - name: BACKFILL_DAYS
+          value: {{ .Values.backfill.days | quote }}
+        - name: ENABLE_CHECKPOINT
+          value: {{ .Values.persistence.enabled | quote }}
+        - name: CHECKPOINT_FILE
+          value: "/data/checkpoint.json"
+        volumeMounts:
+        - name: script
+          mountPath: /app
+          readOnly: true
+        {{- if .Values.persistence.enabled }}
+        - name: data
+          mountPath: /data
+        {{- end }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        livenessProbe:
+          exec:
+            command:
+            - pgrep
+            - -f
+            - python3
+          initialDelaySeconds: 10
+          periodSeconds: 30
+      volumes:
+      - name: script
+        configMap:
+          name: {{ include "palette-audit-harvester.fullname" . }}
+          defaultMode: 0555
+      {{- if .Values.persistence.enabled }}
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ include "palette-audit-harvester.fullname" . }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
